@@ -39,6 +39,8 @@ Rectangle {
     }
     // Controls follow the same 1920 × 1080 scale as the clock.
     readonly property real unit: Math.min(width / 1920, height / 1080)
+    // Size of the fields, buttons and dialogs relative to the clock and avatar.
+    readonly property real controlScale: 0.8
     property real t: reduced ? 2 : elapsed
     property real liveTime: 0
     FrameAnimation {
@@ -278,41 +280,50 @@ Rectangle {
                 id: form
                 z: 1
                 y: (panel.visible ? 210 : 356) + 65 * (1 - p)
+                scale: win.controlScale
+                transformOrigin: Item.Top
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: 22
                 opacity: p
+                // The avatar keeps its full size while the other controls shrink.
                 Item {
-                    width: 140
-                    height: 140
+                    width: 140 / win.controlScale
+                    height: width
                     anchors.horizontalCenter: parent.horizontalCenter
-                    Text {
+                    Item {
+                        width: 140
+                        height: 140
                         anchors.centerIn: parent
-                        text: account.text.charAt(0).toUpperCase() || "?"
-                        font.family: "Space Grotesk"
-                        font.pixelSize: 68
-                        color: "white"
-                        visible: !avatar.visible
-                    }
-                    Canvas {
-                        id: avatar
-                        property bool ready: false
-                        anchors.fill: parent
-                        property string face: win.base + "avatar.png"
-                        visible: ready && account.text === theme.value("avatarUser", "")
-                        Component.onCompleted: if (win.synced && theme.value("avatarUser", ""))
-                            loadImage(face)
-                        onImageLoaded: {
-                            ready = isImageLoaded(face);
-                            requestPaint();
+                        scale: 1 / win.controlScale
+                        Text {
+                            anchors.centerIn: parent
+                            text: account.text.charAt(0).toUpperCase() || "?"
+                            font.family: "Space Grotesk"
+                            font.pixelSize: 68
+                            color: "white"
+                            visible: !avatar.visible
                         }
-                        onPaint: {
-                            if (!isImageLoaded(face))
-                                return;
-                            const ctx = getContext("2d");
-                            ctx.beginPath();
-                            ctx.arc(70, 70, 70, 0, Math.PI * 2);
-                            ctx.clip();
-                            ctx.drawImage(face, 0, 0, 140, 140);
+                        Canvas {
+                            id: avatar
+                            property bool ready: false
+                            anchors.fill: parent
+                            property string face: win.base + "avatar.png"
+                            visible: ready && account.text === theme.value("avatarUser", "")
+                            Component.onCompleted: if (win.synced && theme.value("avatarUser", ""))
+                                loadImage(face)
+                            onImageLoaded: {
+                                ready = isImageLoaded(face);
+                                requestPaint();
+                            }
+                            onPaint: {
+                                if (!isImageLoaded(face))
+                                    return;
+                                const ctx = getContext("2d");
+                                ctx.beginPath();
+                                ctx.arc(70, 70, 70, 0, Math.PI * 2);
+                                ctx.clip();
+                                ctx.drawImage(face, 0, 0, 140, 140);
+                            }
                         }
                     }
                 }
@@ -453,9 +464,9 @@ Rectangle {
 
     Item {
         id: chrome
-        width: win.width / win.unit
-        height: win.height / win.unit
-        scale: win.unit
+        width: win.width / scale
+        height: win.height / scale
+        scale: win.unit * win.controlScale
         transformOrigin: Item.TopLeft
         visible: win.p > 0
         enabled: win.opened && !win.busy
