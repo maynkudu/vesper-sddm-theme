@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+target=${DESTDIR:-}/usr/share/sddm/themes/vesper
+install -d -m755 "$target"
+for file in Main.qml MaskRow.qml Plain.qml defaults.ini theme.conf metadata.desktop dusk.png; do
+    install -m644 "theme/$file" "$target/$file"
+done

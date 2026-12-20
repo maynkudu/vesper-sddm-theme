@@ -1,0 +1,8 @@
+[SddmGreeterTheme]
+Name=Vesper
+Type=sddm-theme
+Theme-Id=vesper
+Theme-API=2.0
+MainScript=Main.qml
+QtVersion=6
+ConfigFile=theme.conf

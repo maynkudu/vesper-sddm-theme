@@ -1,0 +1,9 @@
+[Unit]
+Description=Export Caelestia colors and wallpaper for Vesper
+[Service]
+ExecStart=/usr/bin/python3 %h/.local/lib/vesper/export.py
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+[Install]
+WantedBy=default.target
