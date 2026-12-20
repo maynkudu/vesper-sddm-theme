@@ -24,6 +24,17 @@ def stamp(p):
 
 
 def update(name, path):
+    if name == "live.mp4":
+        # Drop the old clip first so it never plays over a different still.
+        (dest / "live.ini").unlink(missing_ok=True)
+        (dest / name).unlink(missing_ok=True)
+        if "--no-live" in sys.argv:
+            return
+        script = Path(__file__).with_name("live.sh")
+        subprocess.run(["/bin/sh", str(script), str(path), str(dest / name)], check=True)
+        if (dest / name).exists():
+            publish("live.ini", b"[General]\nlive=true\n")
+        return
     if name == "palette.ini":
         colours = json.loads(path.read_text())["colours"]
         lines = ["[General]"]
@@ -69,6 +80,7 @@ while True:
         ("palette.ini", state / "scheme.json"),
         ("avatar.png", home / ".face"),
         ("wall.png", wall),
+        ("live.mp4", wall),
     ]:
         key = stamp(path)
         if seen.get(name) == key:

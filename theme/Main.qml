@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 import QtQuick.VirtualKeyboard
 import QtCore
 
@@ -16,6 +17,22 @@ Rectangle {
         property string surfaceContainerHighest: "302224"
         property string background: "130c0d"
     }
+    // The exporter writes live.ini only while a matching live.mp4 is in place.
+    Settings {
+        id: exported
+        location: win.synced ? win.base + "live.ini" : Qt.resolvedUrl("defaults.ini")
+        property bool live: false
+    }
+    function local(path: string): string {
+        return path ? Qt.resolvedUrl(path.split("/").map(encodeURIComponent).join("/")).toString() : "";
+    }
+    readonly property string background: local(config.stringValue("Background"))
+    readonly property bool isVideo: /\.(mp4|m4v|mov|mkv|webm|avi)$/i.test(background)
+    readonly property bool isAnimated: /\.(gif|webp)$/i.test(background)
+    readonly property string still: synced ? base + "wall.png" : local(config.stringValue("Fallback")) || (!isVideo && background) || "dusk.png"
+    readonly property string motion: synced ? (exported.live ? base + "live.mp4" : "") : isVideo || isAnimated ? background : ""
+    // Software rendering and reduced motion keep the still wallpaper.
+    readonly property bool playable: motion !== "" && !reduced && config.stringValue("Live") !== "false" && GraphicsInfo.api !== GraphicsInfo.Unknown && GraphicsInfo.api !== GraphicsInfo.Software
     color: "#" + theme.background
     property bool reduced: config.boolValue("ReducedMotion")
     property real t: reduced ? 2 : elapsed
@@ -122,23 +139,53 @@ Rectangle {
             height: 1080
             scale: Math.min(stage.width / 1920, stage.height / 1080)
             anchors.centerIn: parent
+            clip: true
             Image {
                 id: wall
                 anchors.fill: parent
-                source: win.synced ? win.base + "wall.png" : "dusk.png"
+                source: win.still
                 onStatusChanged: if (status === Image.Error && !source.toString().endsWith("dusk.png"))
                     source = "dusk.png"
                 sourceSize.width: 2048
                 fillMode: Image.PreserveAspectCrop
                 scale: 1 + 0.045 * p + 0.06 * (1 - ease(t / 1.6))
             }
+            // Sits over the still and appears once it has a frame to show.
+            Loader {
+                id: live
+                readonly property bool ready: status === Loader.Ready && item.ready
+                anchors.fill: parent
+                scale: wall.scale
+                active: win.playable
+                source: win.isAnimated && !win.synced ? "Gif.qml" : "Video.qml"
+                onLoaded: item.source = win.motion
+                opacity: ready ? 1 : 0
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: 600
+                    }
+                }
+            }
             Image {
                 anchors.fill: parent
+                visible: live.opacity < 1
                 source: wall.source
                 sourceSize.width: 70
                 smooth: true
                 scale: wall.scale
                 opacity: p
+            }
+            // The still above blurs by upscaling. Moving frames shimmer that way, so blur them properly.
+            MultiEffect {
+                anchors.fill: parent
+                visible: live.ready && p > 0
+                source: live.ready ? live : null
+                autoPaddingEnabled: false
+                blurEnabled: true
+                blur: 1
+                blurMax: 64
+                scale: wall.scale
+                opacity: p * live.opacity
             }
             Rectangle {
                 anchors.fill: parent
