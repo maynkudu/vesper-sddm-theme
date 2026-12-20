@@ -12,6 +12,18 @@ Watch it with a [live wallpaper](media/live.mp4?raw=true) or a [still image](med
 
 The video and stills use a simulated account, a custom [wallpaper](https://wallhaven.cc/w/lydkg2), a live wallpaper from [WallpaperWaifu](https://wallpaperwaifu.com) and an illustrated avatar. The install includes a dusk landscape and uses account initials by default. The demo artwork appears only in the preview media.
 
+## Controls
+
+Session, keyboard, restart and power buttons sit along the bottom edge and scale with the screen. Their icons are drawn in QML and animate when you hover, focus or use them. Restart and power off ask for confirmation.
+
+| Key | Action |
+| --- | --- |
+| Any character | Open the password field |
+| Enter | Sign in, or choose the highlighted item |
+| Tab | Move between controls |
+| Up and Down | Move through the session or account list |
+| Escape | Close a list or dialog, or return to the clock |
+
 ## Preview on Arch Linux
 
 Vesper runs at boot and logout. Your desktop handles locking an existing session. Start with a working SDDM setup and a Qt 6 greeter.
@@ -25,7 +37,7 @@ QT_IM_MODULE=qtvirtualkeyboard sddm-greeter-qt6 --test-mode --theme "$PWD/theme"
 
 Use dummy input in test mode. Check your session and account, then close the preview. Test mode cannot authenticate you.
 
-For the preview typography and icons, install Space Grotesk and Material Symbols Rounded system-wide. The animated shapes use the M3Shapes QML module (qt6-m3shapes). Without it, or with software rendering, Vesper uses ordinary password dots. The theme works without Caelestia.
+For the preview typography and icons, install Space Grotesk and Material Symbols Rounded system-wide. The animated shapes use the M3Shapes QML module (qt6-m3shapes). Without it, or with software rendering, Vesper uses ordinary password dots and round buttons. The theme works without Caelestia.
 
 ## Install
 

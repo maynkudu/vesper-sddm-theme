@@ -19,14 +19,16 @@ Rectangle {
     height: 82
     radius: 41
     color: ("#ed" + theme.surfaceContainerHighest)
-    Text {
+    Glyph {
+        id: lock
         x: 24
         anchors.verticalCenter: parent.verticalCenter
-        font.family: "Material Symbols Rounded"
-        font.pixelSize: 28
-        color: ("#" + theme.value("onSurface", "f8e0e1"))
-        text: "\ue897"
+        kind: "lock"
+        open: win.busy
+        ink: "#" + theme.value("onSurface", "f8e0e1")
+        hole: field.color
     }
+    onCountChanged: lock.play()
     Text {
         anchors.centerIn: parent
         text: "Password"
@@ -79,7 +81,13 @@ Rectangle {
         fromShape: MaterialShape.Circle
         toShape: MaterialShape.Arrow
         morphProgress: field.expansion
-        scale: 1 - .31 * field.expansion
+        scale: win.busy ? 0 : 1 - .31 * field.expansion
+        Behavior on scale {
+            enabled: win.busy
+            NumberAnimation {
+                duration: win.ms(180)
+            }
+        }
         color: ("#" + theme.primary)
         TapHandler {
             onTapped: if (field.count)
@@ -94,5 +102,29 @@ Rectangle {
         font.pixelSize: 32
         color: ("#" + theme.value("onPrimary", "603339"))
         opacity: 1 - field.expansion
+    }
+    // Replaces the arrow while SDDM checks the password.
+    MaterialShape {
+        anchors.right: parent.right
+        anchors.rightMargin: 17
+        anchors.verticalCenter: parent.verticalCenter
+        implicitSize: 48
+        shape: MaterialShape.Cookie9Sided
+        color: "#" + theme.primary
+        scale: win.busy ? 1 : 0
+        visible: scale > 0
+        Behavior on scale {
+            NumberAnimation {
+                duration: win.ms(260)
+                easing.type: Easing.OutBack
+            }
+        }
+        RotationAnimation on rotation {
+            running: win.busy
+            loops: Animation.Infinite
+            from: 0
+            to: 360
+            duration: 1800
+        }
     }
 }

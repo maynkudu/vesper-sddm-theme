@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Effects
 import QtQuick.VirtualKeyboard
 import QtCore
@@ -35,6 +34,11 @@ Rectangle {
     readonly property bool playable: motion !== "" && !reduced && config.stringValue("Live") !== "false" && GraphicsInfo.api !== GraphicsInfo.Unknown && GraphicsInfo.api !== GraphicsInfo.Software
     color: "#" + theme.background
     property bool reduced: config.boolValue("ReducedMotion")
+    function ms(duration: int): int {
+        return reduced ? 0 : duration;
+    }
+    // Controls follow the same 1920 × 1080 scale as the clock.
+    readonly property real unit: Math.min(width / 1920, height / 1080)
     property real t: reduced ? 2 : elapsed
     property real liveTime: 0
     FrameAnimation {
@@ -67,21 +71,43 @@ Rectangle {
     property bool busy: false
     property bool error: false
     function submit() {
-        if (!account.editText.trim()) {
+        if (!account.text.trim()) {
             account.forceActiveFocus();
             return;
         }
-        if (busy || !password.length || session.currentIndex < 0)
+        if (busy || !password.length || sessions.currentIndex < 0)
             return;
         busy = true;
-        sddm.login(account.editText.trim(), password.text, session.currentIndex);
+        sddm.login(account.text.trim(), password.text, sessions.currentIndex);
         password.clear();
+    }
+    property real nudge: 0
+    SequentialAnimation {
+        id: shake
+        loops: 1
+        NumberAnimation {
+            target: win
+            property: "nudge"
+            to: -18
+            duration: 60
+        }
+        NumberAnimation {
+            target: win
+            property: "nudge"
+            to: 0
+            duration: 520
+            easing.type: Easing.OutElastic
+            easing.amplitude: 1.6
+            easing.period: 0.28
+        }
     }
     Connections {
         target: sddm
         function onLoginFailed() {
             win.busy = false;
             win.error = true;
+            if (!win.reduced)
+                shake.restart();
             password.forceActiveFocus();
         }
     }
@@ -249,6 +275,8 @@ Rectangle {
                 }
             }
             Column {
+                id: form
+                z: 1
                 y: (panel.visible ? 210 : 356) + 65 * (1 - p)
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: 22
@@ -259,7 +287,7 @@ Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                     Text {
                         anchors.centerIn: parent
-                        text: account.editText.charAt(0).toUpperCase() || "?"
+                        text: account.text.charAt(0).toUpperCase() || "?"
                         font.family: "Space Grotesk"
                         font.pixelSize: 68
                         color: "white"
@@ -270,7 +298,7 @@ Rectangle {
                         property bool ready: false
                         anchors.fill: parent
                         property string face: win.base + "avatar.png"
-                        visible: ready && account.editText === theme.value("avatarUser", "")
+                        visible: ready && account.text === theme.value("avatarUser", "")
                         Component.onCompleted: if (win.synced && theme.value("avatarUser", ""))
                             loadImage(face)
                         onImageLoaded: {
@@ -288,32 +316,88 @@ Rectangle {
                         }
                     }
                 }
-                ComboBox {
-                    id: account
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    model: userModel
-                    textRole: "name"
-                    editable: true
-                    currentIndex: Math.max(0, userModel.lastIndex)
-                    width: 340
+                Item {
+                    width: 420
                     height: 60
+                    z: 2
+                    anchors.horizontalCenter: parent.horizontalCenter
                     enabled: win.opened && !win.busy
-                    background: Rectangle {
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: parent.width
+                        height: parent.height
                         radius: 30
-                        color: account.activeFocus ? "#88221c26" : "transparent"
+                        color: "#" + theme.surfaceContainerHighest
+                        opacity: account.activeFocus || people.shown ? 0.9 : over.hovered ? 0.5 : 0
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: win.ms(160)
+                            }
+                        }
                     }
-                    contentItem: TextField {
-                        text: account.editText
-                        placeholderText: "Username"
+                    HoverHandler {
+                        id: over
+                    }
+                    TextInput {
+                        id: account
+                        anchors.fill: parent
+                        anchors.leftMargin: 60
+                        anchors.rightMargin: 60
+                        text: people.currentName
+                        Accessible.name: "Username"
                         horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        activeFocusOnTab: true
+                        selectByMouse: true
+                        clip: true
                         font.family: "Space Grotesk"
                         font.pixelSize: 36
                         color: "#fff4ed"
-                        background: null
+                        selectionColor: "#" + theme.primary
+                        selectedTextColor: "#" + theme.value("onPrimary", "603339")
+                        onTextChanged: password.clear()
                         onAccepted: password.forceActiveFocus()
+                        Keys.onDownPressed: people.open()
+                        Keys.onEscapePressed: password.forceActiveFocus()
+                        Text {
+                            anchors.centerIn: parent
+                            visible: !account.text
+                            text: "Username"
+                            font: account.font
+                            color: account.color
+                            opacity: 0.7
+                        }
                     }
-                    onEditTextChanged: password.clear()
-                    onActivated: password.forceActiveFocus()
+                    Item {
+                        visible: userModel.count > 1
+                        width: 56
+                        height: 60
+                        anchors.right: parent.right
+                        Accessible.name: "Choose account"
+                        Accessible.role: Accessible.Button
+                        Glyph {
+                            anchors.centerIn: parent
+                            width: 24
+                            height: 24
+                            kind: "chevron"
+                            open: people.shown
+                            ink: "#fff4ed"
+                        }
+                        TapHandler {
+                            gesturePolicy: TapHandler.ReleaseWithinBounds
+                            onTapped: people.shown ? people.close() : people.open()
+                        }
+                    }
+                    Sheet {
+                        id: people
+                        y: 68
+                        width: parent.width
+                        upward: false
+                        model: userModel
+                        currentIndex: Math.max(0, userModel.lastIndex)
+                        onPicked: account.text = currentName
+                        onClosed: password.forceActiveFocus()
+                    }
                 }
                 Loader {
                     source: GraphicsInfo.api === GraphicsInfo.Software || win.reduced ? "Plain.qml" : "MaskRow.qml"
@@ -329,6 +413,7 @@ Rectangle {
                     }
 
                     anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.horizontalCenterOffset: win.nudge
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -344,11 +429,17 @@ Rectangle {
                 y: 965
                 spacing: 14
                 opacity: (1 - p) * ease((t - .45) / .65)
-                Text {
-                    text: "\ue897"
-                    font.family: "Material Symbols Rounded"
-                    font.pixelSize: 28
-                    color: ("#" + theme.primary)
+                Glyph {
+                    id: hint
+                    kind: "lock"
+                    ink: "#" + theme.primary
+                    hole: "#" + theme.background
+                    Timer {
+                        interval: 6000
+                        running: !win.opened && !win.reduced
+                        repeat: true
+                        onTriggered: hint.play()
+                    }
                 }
                 Text {
                     text: "Type to sign in"
@@ -360,91 +451,85 @@ Rectangle {
         }
     }
 
-    Row {
-        visible: win.opened
-        anchors.left: parent.left
-        anchors.bottom: parent.bottom
-        anchors.margins: 30
-        spacing: 12
-        ComboBox {
-            id: session
+    Item {
+        id: chrome
+        width: win.width / win.unit
+        height: win.height / win.unit
+        scale: win.unit
+        transformOrigin: Item.TopLeft
+        visible: win.p > 0
+        enabled: win.opened && !win.busy
+        MouseArea {
+            anchors.fill: parent
+            enabled: sessions.shown
+            onClicked: sessions.close()
+        }
+        // The two groups rise from the bottom edge as the form opens.
+        Row {
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            anchors.leftMargin: 36
+            anchors.bottomMargin: 36 - 110 * (1 - win.p)
+            spacing: 14
+            Pill {
+                kind: "session"
+                text: sessions.currentName || "Session"
+                Accessible.name: "Desktop session, " + text
+                pinned: true
+                chevron: true
+                chevronOpen: sessions.shown
+                onClicked: sessions.shown ? sessions.close() : sessions.open()
+            }
+            Pill {
+                kind: "keyboard"
+                text: "Keyboard"
+                checked: panel.requested
+                onClicked: {
+                    password.forceActiveFocus();
+                    panel.requested = !panel.requested;
+                    if (panel.requested)
+                        Qt.inputMethod.show();
+                    else
+                        Qt.inputMethod.hide();
+                }
+            }
+        }
+        Sheet {
+            id: sessions
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            anchors.leftMargin: 36
+            anchors.bottomMargin: 110
             model: sessionModel
-            textRole: "name"
             currentIndex: Math.max(0, sessionModel.lastIndex)
-            width: 250
-            height: 44
-            onActivated: password.forceActiveFocus()
-            background: Rectangle {
-                radius: 22
-                color: ("#" + theme.surfaceContainerHighest)
+            onClosed: password.forceActiveFocus()
+        }
+        Row {
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.rightMargin: 36
+            anchors.bottomMargin: 36 - 110 * (1 - win.p)
+            spacing: 14
+            Pill {
+                kind: "restart"
+                text: "Restart"
+                visible: sddm.canReboot
+                onClicked: confirm.open("Restart")
             }
-            contentItem: Text {
-                text: session.displayText
-                color: "white"
-                verticalAlignment: Text.AlignVCenter
+            Pill {
+                kind: "power"
+                text: "Power off"
+                visible: sddm.canPowerOff
+                accent: "#" + theme.value("error", "ffb4ab")
+                accentInk: "#" + theme.background
+                onClicked: confirm.open("Power off")
             }
         }
-        ActionButton {
-            label: "Keyboard"
-            onClicked: {
-                password.forceActiveFocus();
-                panel.requested = !panel.requested;
-                if (panel.requested)
-                    Qt.inputMethod.show();
-                else
-                    Qt.inputMethod.hide();
-            }
-        }
-    }
-    Row {
-        visible: win.opened
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.margins: 30
-        spacing: 12
-        ActionButton {
-            label: "Restart"
-            visible: sddm.canReboot
-            onClicked: confirm.action = "Restart"
-        }
-        ActionButton {
-            label: "Power off"
-            visible: sddm.canPowerOff
-            onClicked: confirm.action = "Power off"
-        }
-    }
-    component ActionButton: Button {
-        required property string label
-        horizontalPadding: 20
-        implicitHeight: 44
-        background: Rectangle {
-            radius: 22
-            color: parent.hovered || parent.visualFocus ? ("#" + theme.value("onPrimary", "603339")) : ("#" + theme.surfaceContainerHighest)
-        }
-        contentItem: Text {
-            text: parent.label
-            font.family: "Space Grotesk"
-            font.pixelSize: 18
-            color: "white"
-            verticalAlignment: Text.AlignVCenter
-        }
-    }
-    Dialog {
-        id: confirm
-        anchors.centerIn: parent
-        modal: true
-        property string action: ""
-        title: action + "?"
-        onActionChanged: if (action)
-            open()
-        standardButtons: Dialog.Yes | Dialog.Cancel
-        onAccepted: if (action === "Restart")
-            sddm.reboot()
-        else
-            sddm.powerOff()
-        onClosed: {
-            action = "";
-            password.forceActiveFocus();
+        Confirm {
+            id: confirm
+            anchors.fill: parent
+            onAccepted: action => action === "Restart" ? sddm.reboot() : sddm.powerOff()
+            onClosed: password.forceActiveFocus()
         }
     }
     InputPanel {
