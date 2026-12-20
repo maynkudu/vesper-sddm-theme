@@ -139,3 +139,7 @@ sudo rm -rf /usr/share/sddm/themes/vesper /var/lib/vesper
 ## Credits
 
 Built for [SDDM](https://github.com/sddm/sddm). The password motion is inspired by Caelestia's lock screen. Vesper is an independent theme. The original artists retain rights to their preview artwork.
+
+## License
+
+The code is under the [MIT license](LICENSE). The wallpapers and avatar shown in `media/` belong to their artists and are not covered by it.
